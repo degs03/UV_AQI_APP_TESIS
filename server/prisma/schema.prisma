@@ -1,0 +1,124 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String?
+  name      String?
+  role      String   @default("USER")
+  googleId  String?
+  pushToken String?
+  resetPasswordToken       String?   @unique
+  resetPasswordTokenExpiry DateTime?
+  logs            Log[]
+  userThresholds  ThresholdUser[]
+  alerts          Alert[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+model Log {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  timestamp DateTime @default(now())
+
+  @@index([userId])
+  @@index([timestamp])
+}
+
+model Sensor {
+  id        Int      @id @default(autoincrement())
+  name      String
+  type      String
+  location  String
+  latitude  Float
+  longitude Float
+  zoneId    Int?
+  zone      Zone?    @relation(fields: [zoneId], references: [id])
+
+  sensorData SensorData[]
+
+  @@index([zoneId])
+}
+
+model SensorData {
+  id        Int      @id @default(autoincrement())
+  sensorId  Int
+  sensor    Sensor   @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+  UV        Float?
+  AQI       Float?
+  timestamp DateTime @default(now())
+
+  @@index([sensorId, timestamp])
+}
+
+model ThresholdGlobal {
+  id       Int    @id @default(autoincrement())
+  type     String
+  level    String
+  minValue Float
+  maxValue Float
+}
+
+model ThresholdUser {
+  id                  Int     @id @default(autoincrement())
+  userId              Int
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                String
+  value               Float
+  notificationEnabled Boolean @default(true)
+
+  @@index([userId])
+}
+
+model Alert {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model HistoricalSummary {
+  id           Int      @id @default(autoincrement())
+  zoneId       Int
+  zone         Zone     @relation(fields: [zoneId], references: [id])
+  summary_type String
+  avg_uvIndex  Float?
+  avg_aqi      Float?
+  timestamp    DateTime
+
+  @@index([zoneId, timestamp])
+}
+
+model Zone {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+
+  sensors             Sensor[]
+  historicalSummaries HistoricalSummary[]
+}
